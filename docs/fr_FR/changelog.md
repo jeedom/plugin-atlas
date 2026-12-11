@@ -6,6 +6,11 @@
 >
 >Pour rappel s'il n'y a pas d'information sur la mise à jour, c'est que celle-ci concerne uniquement de la mise à jour de documentation, de traduction ou de texte.
 
+# 11/12/2026
+
+- Hotspot : vérification de l'adresse IP du hotspot (adresse privée, hors plage distribuée aux appareils).
+- Hotspot : correction de l'arrêt du hotspot lorsqu'il est désactivé.
+
 # 24/11/2026
 
 - Hotspot : adresse IP du réseau fixe et configurable (le réseau ne change plus à chaque démarrage).

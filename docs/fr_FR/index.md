@@ -129,6 +129,7 @@ Le hotspot crée son propre réseau en `/24`. Le champ **Adresse IP du hotspot**
 
 - Les appareils qui se connectent reçoivent automatiquement une adresse entre `.10` et `.250`.
 - Les adresses `.2` à `.9` et `.251` à `.254` ne sont jamais distribuées : vous pouvez les configurer manuellement sur vos équipements (IP fixe), avec comme passerelle et DNS l'adresse du hotspot.
+- L'adresse doit être une adresse privée (`10.x.x.x`, `172.16.x.x` à `172.31.x.x` ou `192.168.x.x`) se terminant par `.1` à `.9` ou `.251` à `.254` (hors de la plage distribuée aux appareils). Sinon, elle est considérée comme invalide.
 - Le réseau choisi ne doit pas être déjà utilisé par votre réseau local (Ethernet). Si c'est le cas, ou si l'adresse saisie est invalide, le plugin l'indique dans les logs et le hotspot démarre sur un réseau aléatoire : les adresses des appareils changent alors à chaque démarrage.
 
 ### Réservations DHCP

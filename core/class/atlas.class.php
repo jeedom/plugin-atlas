@@ -605,8 +605,12 @@ class atlas extends eqLogic {
     } else {
       shell_exec('sudo systemctl daemon-reload');
       shell_exec('sudo ifconfig wlan0 up');
-      $pid = shell_exec("sudo bash " . $linkForHotspot . " -l");
-      $log = shell_exec("sudo bash " . $linkForHotspot . " --stop " . $pid . " > /dev/null 2>&1");
+      $pid = trim((string) shell_exec('sudo bash ' . $linkForHotspot . ' -l'));
+      if ($pid != '') {
+        $log = shell_exec('sudo bash ' . $linkForHotspot . ' --stop ' . escapeshellarg(strtok($pid, " \n")) . ' 2>&1');
+        log::add(__CLASS__, 'debug', 'Hotspot > ' . $log);
+      }
+      cache::delete('atlas::hotspotSignature');
     }
   }
 
@@ -630,8 +634,12 @@ class atlas extends eqLogic {
       $gateway = '192.168.50.1';
       $atlas->setConfiguration('gatewayHotspot', $gateway);
     }
-    if (!filter_var($gateway, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-      log::add(__CLASS__, 'error', __('Passerelle du Hotspot invalide, sous-réseau aléatoire utilisé :', __FILE__) . ' ' . $gateway);
+    // Adresse IPv4 privée, hors adresse réseau/broadcast et hors plage DHCP de lnxrouter (.10 à .250)
+    $lastByte = (int) substr($gateway, strrpos($gateway, '.') + 1);
+    if (!filter_var($gateway, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+      || filter_var($gateway, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE)
+      || $lastByte < 1 || $lastByte > 254 || ($lastByte >= 10 && $lastByte <= 250)) {
+      log::add(__CLASS__, 'error', __('Passerelle du Hotspot invalide (adresse privée se terminant par .1 à .9 ou .251 à .254 attendue), sous-réseau aléatoire utilisé :', __FILE__) . ' ' . $gateway);
       return null;
     }
     $subnetPrefix = substr($gateway, 0, strrpos($gateway, '.') + 1);
