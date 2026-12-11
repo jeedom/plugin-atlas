@@ -10,6 +10,7 @@
 
 - Hotspot : vérification de l'adresse IP du hotspot (adresse privée, hors plage distribuée aux appareils).
 - Hotspot : correction de l'arrêt du hotspot lorsqu'il est désactivé.
+- Récupération des informations de l'image Atlas via la nouvelle API du Market lorsque le core la fournit
 
 # 24/11/2026
 
