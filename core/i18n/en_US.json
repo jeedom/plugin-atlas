@@ -178,6 +178,18 @@
         "Wifi": "Wireless",
         "Wifi Hotspot": "Wi-Fi Hotspot"
     },
+    "plugins\/atlas\/plugin_info\/configuration.php": {
+        "401 - Accès non autorisé": "401 - Unauthorized Access",
+        "Actives": "Active",
+        "Aucun passage enregistré": "No entries recorded",
+        "Dernier passage réussi": "Last visit successful",
+        "Indisponible": "Unavailable",
+        "Mises à jour de sécurité": "Security Updates",
+        "Paquets installés ou mis à jour": "Packages Installed or Updated",
+        "Relancez les dépendances du plugin.": "Reload the plugin's dependencies.",
+        "Total des installations et mises à jour automatiques le jour du dernier passage réussi, jusqu’à celui-ci.": "Total number of automatic installations and updates from the day of the last successful check until today.",
+        "À vérifier": "To be verified"
+    },
     "plugins\/atlas\/plugin_info\/install.php": {
         "Installation du Wifi": "Wi-Fi installation",
         "Mise à jour du Wifi": "Wi-Fi update",

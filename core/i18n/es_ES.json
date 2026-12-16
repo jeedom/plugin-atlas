@@ -178,6 +178,18 @@
         "Wifi": "Inalámbrico",
         "Wifi Hotspot": "Punto de acceso wifi"
     },
+    "plugins\/atlas\/plugin_info\/configuration.php": {
+        "401 - Accès non autorisé": "401 - Acceso no autorizado",
+        "Actives": "Activas",
+        "Aucun passage enregistré": "No hay entradas registradas",
+        "Dernier passage réussi": "Última visita completada con éxito",
+        "Indisponible": "No disponible",
+        "Mises à jour de sécurité": "Actualizaciones de seguridad",
+        "Paquets installés ou mis à jour": "Paquetes instalados o actualizados",
+        "Relancez les dépendances du plugin.": "Reinicia las dependencias del complemento.",
+        "Total des installations et mises à jour automatiques le jour du dernier passage réussi, jusqu’à celui-ci.": "Total de instalaciones y actualizaciones automáticas desde el día de la última comprobación satisfactoria hasta la fecha actual.",
+        "À vérifier": "Por comprobar"
+    },
     "plugins\/atlas\/plugin_info\/install.php": {
         "Installation du Wifi": "Instalación wifi",
         "Mise à jour du Wifi": "Actualización wifi",
