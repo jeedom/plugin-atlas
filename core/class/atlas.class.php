@@ -555,19 +555,15 @@ class atlas extends eqLogic {
     }
     $router = system::getCmdSudo() . 'bash ' . escapeshellarg(__DIR__ . '/../../resources/lnxrouter');
     $log = ' >> ' . escapeshellarg(log::getPathToLog('atlas_hotspot')) . ' 2>&1';
-    $pid = (int) shell_exec($router . ' -l -i wlan0');
+    exec($router . ' -l -i wlan0', $instances, $status);
+    if ($status != 0) {
+      log::add(__CLASS__, 'error', __('Impossible de lister les instances du hotspot.', __FILE__));
+      return false;
+    }
     $enabled = $atlas->getConfiguration('wifiEnabled') && $atlas->getConfiguration('hotspotEnabled');
     if ($enabled) {
-      $ssid = $atlas->getConfiguration('ssidHotspot', '');
-      $mdp = $atlas->getConfiguration('mdpHotspot', '');
-      if ($ssid === '') {
-        $ssid = 'JeedomAtlas-' . substr(str_replace(':', '', self::getMac()[0]), -4);
-        $atlas->setConfiguration('ssidHotspot', $ssid);
-      }
-      if ($mdp === '') {
-        $mdp = config::genKey(16);
-        $atlas->setConfiguration('mdpHotspot', $mdp);
-      }
+      $ssid = $atlas->getConfiguration('ssidHotspot');
+      $mdp = $atlas->getConfiguration('mdpHotspot');
       $hotspotOptions = ' --daemon --ap wlan0 ' . escapeshellarg($ssid) . ' --password-stdin';
       $gateway = self::getHotspotGateway($atlas);
       if ($gateway !== null) {
@@ -582,27 +578,28 @@ class atlas extends eqLogic {
       }
 
       $signature = sha1($hotspotOptions . "\0" . $mdp);
-      if ($pid && cache::byKey('atlas::hotspotSignature')->getValue('') === $signature) {
+      if (count($instances) == 1 && cache::byKey('atlas::hotspotSignature')->getValue('') === $signature) {
         log::add(__CLASS__, 'debug', __('Hotspot déjà actif avec la même configuration, pas de redémarrage.', __FILE__));
         return true;
       }
     }
 
-    if ($pid) {
-      exec($router . ' --stop ' . $pid . $log, $output, $status);
+    $stopFailed = false;
+    foreach ($instances as $instance) {
+      exec($router . ' -i wlan0 --stop ' . (int) $instance . $log, $output, $status);
       if ($status != 0) {
-        log::add(__CLASS__, 'error', __('Impossible d’arrêter le hotspot. Consultez le log atlas_hotspot.', __FILE__));
-        return false;
+        $stopFailed = true;
       }
+    }
+    if ($stopFailed) {
+      log::add(__CLASS__, 'error', __('Impossible d’arrêter le hotspot. Consultez le log atlas_hotspot.', __FILE__));
+      return false;
     }
     cache::delete('atlas::hotspotSignature');
     if (!$enabled) {
       return true;
     }
 
-    $atlas->setConfiguration('dns', 'wlan0');
-    $atlas->setConfiguration('forwardingIPV4', true);
-    $atlas->save();
     shell_exec(system::getCmdSudo() . 'nmcli dev disconnect wlan0');
     $process = popen($router . $hotspotOptions . $log, 'w');
     if ($process) {
@@ -624,18 +621,12 @@ class atlas extends eqLogic {
    * Le contrôle de conflit ignore wlan0 et les interfaces virtuelles créées par lnxrouter (x0wlan0...),
    * qui portent l'adresse du hotspot lui-même lorsqu'il est actif.
    *
-   * Initialise la configuration avec la valeur par défaut si elle est vide (sans sauvegarder).
-   *
    * @param eqLogic $atlas Équipement wifi du plugin
    * @return string|null Adresse de passerelle, ou null pour laisser lnxrouter choisir
    *                     (adresse invalide ou sous-réseau déjà utilisé par une autre interface)
    */
   public static function getHotspotGateway($atlas) {
-    $gateway = trim($atlas->getConfiguration('gatewayHotspot', ''));
-    if ($gateway == '') {
-      $gateway = '192.168.50.1';
-      $atlas->setConfiguration('gatewayHotspot', $gateway);
-    }
+    $gateway = trim($atlas->getConfiguration('gatewayHotspot'));
     // Adresse IPv4 privée, hors adresse réseau/broadcast et hors plage DHCP de lnxrouter (.10 à .250)
     $lastByte = (int) substr($gateway, strrpos($gateway, '.') + 1);
     if (!filter_var($gateway, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
@@ -711,6 +702,23 @@ class atlas extends eqLogic {
 
 
   /* ----- FIN ----- */
+
+  public function preSave() {
+    if (!$this->getConfiguration('wifiEnabled') || !$this->getConfiguration('hotspotEnabled')) {
+      return;
+    }
+    $this->setConfiguration('dns', 'wlan0');
+    $this->setConfiguration('forwardingIPV4', true);
+    if ($this->getConfiguration('ssidHotspot') === '') {
+      $this->setConfiguration('ssidHotspot', 'JeedomAtlas-' . substr(str_replace(':', '', self::getMac()[0]), -4));
+    }
+    if ($this->getConfiguration('mdpHotspot') === '') {
+      $this->setConfiguration('mdpHotspot', config::genKey(16));
+    }
+    if (trim($this->getConfiguration('gatewayHotspot')) === '') {
+      $this->setConfiguration('gatewayHotspot', '192.168.50.1');
+    }
+  }
 
   public function postSave() {
     $connect = $this->getCmd(null, 'connect');
@@ -805,7 +813,7 @@ class atlas extends eqLogic {
   }
 
   public function postAjax() {
-    $this->wifiConnect();
+    plugin::byId(__CLASS__)->launch('cron5');
   }
 }
 
@@ -819,13 +827,10 @@ class atlasCmd extends cmd {
     $action = $this->getLogicalId();
     switch ($action) {
       case 'connect':
-        $eqLogic->setConfiguration('wifiEnabled', true);
-        $eqLogic->save();
-        break;
       case 'disconnect':
-        $eqLogic->setConfiguration('wifiEnabled', false);
+        $eqLogic->setConfiguration('wifiEnabled', $action == 'connect');
         $eqLogic->save();
-        break;
+        return plugin::byId('atlas')->launch('cron5');
       case 'repair':
         $ssidConf = $eqLogic->getConfiguration('wifiSsid');
         if ($ssidConf == "") {

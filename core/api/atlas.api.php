@@ -64,6 +64,9 @@ if ($methode == 'testtest') {
 }
 
 if ($methode == 'activeHotSpot') {
+  if (is_object($_USER_GLOBAL) && $_USER_GLOBAL->getProfils() != 'admin') {
+    throw new Exception(__('Vous n\'êtes pas autorisé à effectuer cette action', __FILE__), -32001);
+  }
   $atlas = eqLogic::byLogicalId('wifi', 'atlas');
   $atlas->setConfiguration('wifiEnabled', true);
   $atlas->setConfiguration('hotspotEnabled', true);
@@ -73,11 +76,16 @@ if ($methode == 'activeHotSpot') {
   if (!empty($params['mdpHotspot'])) {
     $atlas->setConfiguration('mdpHotspot', $params['mdpHotspot']);
   }
+  $generatePassword = $atlas->getConfiguration('mdpHotspot', '') === '';
   $atlas->save();
-  if (!atlas::activeHotSpot()) {
-    throw new Exception(__('Impossible de démarrer le hotspot. Consultez le log atlas_hotspot.', __FILE__));
+  plugin::byId('atlas')->launch('cron5');
+
+  $result = ['status' => 'accepted', 'ssid' => $atlas->getConfiguration('ssidHotspot')];
+  if ($generatePassword) {
+    $result['password'] = $atlas->getConfiguration('mdpHotspot');
   }
-  $jsonrpc->makeSuccess();
+  header('Cache-Control: no-store');
+  $jsonrpc->makeSuccess($result);
 }
 
 throw new Exception(__('Aucune demande', __FILE__));

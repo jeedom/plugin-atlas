@@ -1,5 +1,11 @@
 #!/bin/bash
 
+# Jeedom Atlas changes relative to https://github.com/garywill/linux-router/tree/0.6.6
+# - Repeatable --dhcp-host, --password-stdin and interface diagnostics.
+# - Compact PID list filtered by -i, synchronous stop by PID, no process-group kill.
+# - Start the daemon through Bash and report hostapd failures and startup completion.
+# - Select iptables per instance, tolerate missing xt_comment and missing undo scripts.
+
 VERSION=0.6.6
 PROGNAME="$(basename $0)"
 

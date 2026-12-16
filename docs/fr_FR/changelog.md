@@ -8,7 +8,11 @@
 
 # 16/12/2026
 
-- Correction de l’arrêt du hotspot lors d’un changement de configuration ou de la désactivation du WiFi.
+- **Après la mise à jour**, si le hotspot est coché et le WiFi désactivé, le hotspot s’arrête au prochain contrôle. Activez les deux options pour le conserver.
+- Arrêt de toutes les instances du hotspot sur wlan0 avant une relance.
+- Application des réglages WiFi en arrière-plan après sauvegarde ou activation par API.
+- Affichage de la clé avec le bouton œil. L’API activeHotSpot renvoie le SSID et la clé si elle vient d’être générée.
+- Correction des actions AJAX de connexion et de déconnexion WiFi sous PHP 8.
 - Compatibilité avec les images Atlas sans prise en charge de nftables ou du module xt_comment.
 - Détection de l’interface Ethernet eth0 ou end0 pour l’état du réseau, l’adresse IP et l’adresse MAC.
 - Génération d’une clé aléatoire si elle est vide et transmission de la clé du hotspot sans l’afficher dans la ligne de commande.
