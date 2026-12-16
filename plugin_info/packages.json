@@ -14,5 +14,7 @@
     "qrencode": {},
     "network-manager": {}
   },
-  "post-install" : {}
+  "post-install" : {
+    "script" : "plugins/atlas/resources/security-updates.sh"
+  }
 }

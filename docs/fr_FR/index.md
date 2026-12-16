@@ -4,6 +4,14 @@ Le plugin Atlas est un outil essentiel pour gérer votre box Jeedom Atlas. Il vo
 
 ---
 
+## Mises à jour de sécurité
+
+Sur l’image Atlas native Debian 12, le plugin active les correctifs de sécurité Debian lors de l’installation de ses dépendances. Si vous avez désactivé l’installation automatique des dépendances, relancez-les depuis la configuration du plugin.
+
+Debian vérifie et installe chaque jour les correctifs du dépôt de sécurité. Le noyau spécifique de l’Atlas et les dépôts tiers sont exclus. Certains services peuvent redémarrer pendant l’opération. La box ne redémarre pas automatiquement.
+
+Consultez le journal `atlas_packages` pour l’activation et `/var/log/unattended-upgrades/unattended-upgrades.log` pour les installations quotidiennes.
+
 ##  Restauration Système (Recovery Mode)
 
 ### Pourquoi utiliser la restauration système ?

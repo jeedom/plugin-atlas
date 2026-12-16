@@ -28,6 +28,11 @@ class atlas extends eqLogic {
 	public static $_widgetPossibility = array();
    */
 
+  public static function additionnalDependancyCheck() {
+    exec('sh ' . escapeshellarg(__DIR__ . '/../../resources/security-updates.sh') . ' --check', $output, $status);
+    return array('state' => $status === 0 ? 'ok' : 'nok');
+  }
+
   public static function dependancy_info() {
     $return = array();
     $return['progress_file'] = jeedom::getTmpFolder(__CLASS__) . '/dependance';
