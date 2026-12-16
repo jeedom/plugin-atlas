@@ -10,6 +10,8 @@ Sur l’image Atlas native Debian 12, le plugin active les correctifs de sécuri
 
 Debian vérifie et installe chaque jour les correctifs du dépôt de sécurité. Le noyau spécifique de l’Atlas et les dépôts tiers sont exclus. Certains services peuvent redémarrer pendant l’opération. La box ne redémarre pas automatiquement.
 
+La **configuration du plugin** affiche l’état de l’automatisation et la date du dernier passage réussi, même si aucun correctif n’était nécessaire. Le compteur additionne les paquets installés ou mis à jour par `unattended-upgrade` le jour de ce passage, jusqu’à l’heure indiquée. Il exclut les installations manuelles par APT. Si l’historique est inaccessible ou qu’aucun passage n’est enregistré, le compteur indique **Indisponible**.
+
 Consultez le journal `atlas_packages` pour l’activation et `/var/log/unattended-upgrades/unattended-upgrades.log` pour les installations quotidiennes.
 
 ##  Restauration Système (Recovery Mode)
