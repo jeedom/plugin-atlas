@@ -24,7 +24,7 @@ fi
 # Poser la restriction avant que le paquet puisse activer les mises à jour.
 install -C -m 0644 "$source_file" "$target"
 if ! command -v unattended-upgrade >/dev/null; then
-    apt-get update
+    apt-get update || echo "Échec de l’actualisation APT. Tentative d’installation avec les index disponibles." >&2
     DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=60 \
         -y --no-remove --no-install-recommends install unattended-upgrades
 fi
