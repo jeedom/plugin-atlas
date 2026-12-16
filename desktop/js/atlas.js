@@ -54,7 +54,7 @@ function printMacLan() {
     url: "plugins/atlas/core/ajax/atlas.ajax.php", // url du fichier php
     data: {
       action: "macfinder",
-      interfa: "eth0",
+      interfa: "lan",
     },
     dataType: 'json',
     async: true,

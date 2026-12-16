@@ -108,18 +108,19 @@ Le plugin Atlas vous permet de connecter facilement votre box Atlas à un résea
 
 Le mode Hotspot vous permet de transformer votre box Atlas en **point d'accès WiFi**, créant ainsi un réseau sans fil auquel d'autres appareils peuvent se connecter.
 
+> **Branchez la box en Ethernet avant d’activer le hotspot.** Le plugin utilise la même interface pour le WiFi client et le point d’accès. L’activation du hotspot coupe donc la connexion WiFi de la box à votre réseau. Si vous accédez à Jeedom par cette connexion, utilisez l’adresse IP Ethernet pour vous reconnecter.
+
 ### Caractéristiques
 
 - **DNS fonctionnel** : résolution de noms de domaine
-- **Forwarding IP** : pont automatique entre l'interface Ethernet et WiFi
+- **Partage du réseau** par routage IPv4 et traduction d’adresses (NAT)
 - **Partage de connexion** : les clients peuvent accéder à Internet via la box
 
 ### Activation
 
-1. Dans la partie **Wifi** du plugin
-2. Cochez la case **Hotspot**
-3. Configurez le nom du réseau et le mot de passe
-4. **Sauvegardez** et activez
+1. Dans la partie **Wifi** du plugin, activez le WiFi puis cochez **Hotspot**.
+2. Saisissez un nom de réseau et une clé de 8 à 63 caractères. Si les champs sont vides, le plugin propose un nom basé sur l’adresse MAC Ethernet et génère une clé aléatoire de 16 caractères.
+3. **Sauvegardez**. Les identifiants sont conservés pour les prochains démarrages.
 
 > ⚠️ **Attention** : Cette fonctionnalité est en version BETA. Des améliorations sont en cours.
 
@@ -151,6 +152,10 @@ Après la sauvegarde, débranchez puis rebranchez l'appareil (ou redémarrez-le)
 ### Redémarrage du hotspot
 
 Le plugin vérifie régulièrement l'état du hotspot. Il n'est redémarré que s'il est arrêté ou si sa configuration (nom, clé, adresse IP, réservations) a été modifiée : les appareils connectés ne sont pas déconnectés inutilement.
+
+Pour revenir en mode client, décochez **Hotspot**, sélectionnez votre réseau WiFi et sauvegardez. Désactiver le WiFi arrête aussi le hotspot.
+
+Si le réseau reste invisible ou si les clients ne reçoivent pas d’adresse IP, consultez le journal **atlas_hotspot** dans **Analyse → Logs**. Il contient les messages de démarrage et d’arrêt de `lnxrouter`, de `hostapd` et de `dnsmasq`.
 
 ---
 

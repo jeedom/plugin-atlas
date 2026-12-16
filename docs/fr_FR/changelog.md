@@ -6,6 +6,14 @@
 >
 >Pour rappel s'il n'y a pas d'information sur la mise à jour, c'est que celle-ci concerne uniquement de la mise à jour de documentation, de traduction ou de texte.
 
+# 16/12/2026
+
+- Correction de l’arrêt du hotspot lors d’un changement de configuration ou de la désactivation du WiFi.
+- Compatibilité avec les images Atlas sans prise en charge de nftables ou du module xt_comment.
+- Détection de l’interface Ethernet eth0 ou end0 pour l’état du réseau, l’adresse IP et l’adresse MAC.
+- Génération d’une clé aléatoire si elle est vide et transmission de la clé du hotspot sans l’afficher dans la ligne de commande.
+- Ajout du journal atlas_hotspot pour diagnostiquer les échecs de démarrage et d’arrêt.
+
 # 11/12/2026
 
 - Hotspot : vérification de l'adresse IP du hotspot (adresse privée, hors plage distribuée aux appareils).

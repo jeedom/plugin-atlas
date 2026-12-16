@@ -28,7 +28,6 @@ if (!is_object($jsonrpc)) {
 $params = $jsonrpc->getParams();
 $methode = $jsonrpc->getMethod();
 log::add('atlas', 'debug', __('Appel API Atlas', __FILE__) . ' > ' . $methode);
-log::add('atlas', 'debug', __('Paramêtres passés', __FILE__) . ' > ' . json_encode($params));
 
 if ($methode == 'ddUSB') {
   $usb = atlas::startMigration('usb');
@@ -66,15 +65,18 @@ if ($methode == 'testtest') {
 
 if ($methode == 'activeHotSpot') {
   $atlas = eqLogic::byLogicalId('wifi', 'atlas');
+  $atlas->setConfiguration('wifiEnabled', true);
   $atlas->setConfiguration('hotspotEnabled', true);
-  if ($params['ssidHotspot']) {
+  if (!empty($params['ssidHotspot'])) {
     $atlas->setConfiguration('ssidHotspot', $params['ssidHotspot']);
   }
-  if ($params['mdpHotspot']) {
+  if (!empty($params['mdpHotspot'])) {
     $atlas->setConfiguration('mdpHotspot', $params['mdpHotspot']);
   }
   $atlas->save();
-  atlas::testHotspot();
+  if (!atlas::activeHotSpot()) {
+    throw new Exception(__('Impossible de démarrer le hotspot. Consultez le log atlas_hotspot.', __FILE__));
+  }
   $jsonrpc->makeSuccess();
 }
 
