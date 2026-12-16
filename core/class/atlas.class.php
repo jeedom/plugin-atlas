@@ -28,66 +28,6 @@ class atlas extends eqLogic {
 	public static $_widgetPossibility = array();
    */
 
-  public static function securityUpdatesStatus($_withHistory = true) {
-    $script = __DIR__ . '/../../resources/security-updates.sh';
-    exec('sh ' . escapeshellarg($script) . ' --status' . ($_withHistory ? '' : ' --brief'), $lines, $code);
-    if ($code === 0 && empty($lines)) {
-      return null;
-    }
-    $policy = '/etc/apt/apt.conf.d/99jeedom-atlas-security';
-    $lists = '/var/lib/apt/periodic/update-stamp';
-    $lastUpdate = is_file($lists) ? filemtime($lists) : null;
-    $lastRun = isset($lines[1]) ? (int) $lines[1] : null;
-    // Laisser sept jours après l'activation pour le premier passage de chaque tâche.
-    $since = is_file($policy) ? filemtime($policy) : null;
-    $limit = time() - 7 * 86400;
-    return array(
-      'active' => ($lines[0] ?? '') === 'active',
-      'lastUpdate' => $lastUpdate,
-      'lastRun' => $lastRun,
-      'packages' => isset($lines[2]) ? (int) $lines[2] : null,
-      'listsLate' => ($lastUpdate ?? $since ?? PHP_INT_MAX) <= $limit,
-      'runLate' => ($lastRun ?? $since ?? PHP_INT_MAX) <= $limit,
-      'reboot' => is_file('/run/reboot-required'),
-    );
-  }
-
-  private static function updateSecurityMessage($_id, $_show, $_text) {
-    $exists = !empty(message::byPluginLogicalId(__CLASS__, $_id));
-    if ($_show && !$exists) {
-      message::add(__CLASS__, $_text, '', $_id);
-    } elseif (!$_show && $exists) {
-      message::removeAll(__CLASS__, $_id);
-    }
-  }
-
-  public static function cronHourly() {
-    $updates = self::securityUpdatesStatus(false);
-    if ($updates === null) {
-      return;
-    }
-    self::updateSecurityMessage('securityUpdatesLate', $updates['listsLate'] || $updates['runLate'],
-      __('Depuis au moins 7 jours, Debian n’a pas réussi à actualiser ses dépôts ou à vérifier les mises à jour de sécurité. Consultez la configuration du plugin Atlas.', __FILE__));
-
-    $reboot = $updates['reboot'];
-    if (!$reboot && is_executable('/usr/sbin/needrestart')) {
-      // Le mode batch ne relance rien. Ne conserver ni noms de services ni PID.
-      exec('sudo -n /usr/bin/timeout 60 /usr/sbin/needrestart -b -l 2>/dev/null', $output, $code);
-      if ($code !== 0) {
-        log::add(__CLASS__, 'debug', 'needrestart indisponible (' . $code . ')');
-        return;
-      }
-      $reboot = !empty(preg_grep('/^NEEDRESTART-(SVC|SESS): /', $output));
-    }
-    self::updateSecurityMessage('securityReboot', $reboot,
-      __('Redémarrez la box complète pour appliquer toutes les mises à jour. Le redémarrage de Jeedom seul ne suffit pas.', __FILE__));
-  }
-
-  public static function additionnalDependancyCheck() {
-    exec('sh ' . escapeshellarg(__DIR__ . '/../../resources/security-updates.sh') . ' --check', $output, $status);
-    return array('state' => $status === 0 ? 'ok' : 'nok');
-  }
-
   public static function dependancy_info() {
     $return = array();
     $return['progress_file'] = jeedom::getTmpFolder(__CLASS__) . '/dependance';

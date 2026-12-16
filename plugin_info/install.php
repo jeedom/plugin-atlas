@@ -52,6 +52,9 @@ function atlas_install() {
 }
 
 function atlas_update() {
+	// Retirer uniquement les anciennes alertes de la bêta.
+	message::removeByPluginLogicalId('atlas', 'securityUpdatesLate');
+	message::removeByPluginLogicalId('atlas', 'securityReboot');
 	$eqLogic = atlas::byLogicalId('wifi', 'atlas');
 	if (!is_object($eqLogic)) {
 		message::add('atlas', __('Mise à jour du Wifi', __FILE__));

@@ -6,17 +6,7 @@ Le plugin Atlas est un outil essentiel pour gérer votre box Jeedom Atlas. Il vo
 
 ## Mises à jour de sécurité
 
-Sur l’image Atlas native Debian 12, le plugin active les correctifs de sécurité Debian lors de l’installation de ses dépendances. Si vous avez désactivé l’installation automatique des dépendances, relancez-les depuis la configuration du plugin.
-
-Debian vérifie et installe chaque jour les correctifs du dépôt de sécurité. Le noyau spécifique de l’Atlas et les dépôts tiers sont exclus. Certains services peuvent redémarrer pendant l’opération. La box ne redémarre pas automatiquement.
-
-La **configuration du plugin** affiche l’état de l’automatisation et la date du dernier passage réussi, même si aucun correctif n’était nécessaire. Le compteur additionne les paquets installés ou mis à jour par `unattended-upgrade` le jour de ce passage, jusqu’à l’heure indiquée. Il exclut les installations manuelles par APT. Si l’historique est inaccessible ou qu’aucun passage n’est enregistré, le compteur indique **Indisponible**.
-
-Le plugin contrôle chaque heure la dernière actualisation des dépôts et le dernier passage réussi. Sans succès pendant **7 jours** pour l’une de ces tâches, un message apparaît dans Jeedom. La configuration indique quelle tâche est en retard. Une vérification réussie sans paquet à installer suffit.
-
-Si Debian demande un redémarrage ou si `needrestart` détecte des bibliothèques obsolètes encore utilisées, un autre message vous invite à **redémarrer la box complète**. Choisissez un moment où vos automatismes peuvent être interrompus. Le contrôle ne relance aucun service. Chaque message disparaît au prochain contrôle une fois le problème résolu.
-
-Consultez le journal `atlas_packages` pour l’activation et `/var/log/unattended-upgrades/unattended-upgrades.log` pour les installations quotidiennes.
+La gestion des correctifs automatiques de Debian passe dans le Core Jeedom, sous **Réglages → Système → Configuration → OS/DB**. Le plugin ne les active plus lors de l’installation de ses dépendances. Les réglages APT déjà en place sont conservés.
 
 ##  Restauration Système (Recovery Mode)
 

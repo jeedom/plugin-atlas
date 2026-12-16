@@ -8,9 +8,7 @@
 
 # 16/12/2026
 
-- Alerte après 7 jours sans actualisation des dépôts ou vérification réussie des correctifs. Un message distinct indique quand redémarrer toute la box pour appliquer les mises à jour.
-- Affichage de l’état des mises à jour de sécurité, du dernier passage réussi et du nombre de paquets traités dans la configuration du plugin.
-- Sur l’image Atlas native Debian 12, activation des mises à jour automatiques de sécurité Debian, sans mise à jour du noyau ni redémarrage automatique de la box.
+- Retrait de la gestion des correctifs automatiques Debian du plugin. Le réglage et les alertes passent dans le Core Jeedom, onglet OS/DB.
 - **Après la mise à jour**, si le hotspot est coché et le WiFi désactivé, le hotspot s’arrête au prochain contrôle. Activez les deux options pour le conserver.
 - Arrêt de toutes les instances du hotspot sur wlan0 avant une relance.
 - Application des réglages WiFi en arrière-plan après sauvegarde ou activation par API.
