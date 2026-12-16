@@ -28,7 +28,6 @@ if (!is_object($jsonrpc)) {
 $params = $jsonrpc->getParams();
 $methode = $jsonrpc->getMethod();
 log::add('atlas', 'debug', __('Appel API Atlas', __FILE__) . ' > ' . $methode);
-log::add('atlas', 'debug', __('Paramêtres passés', __FILE__) . ' > ' . json_encode($params));
 
 if ($methode == 'ddUSB') {
   $usb = atlas::startMigration('usb');
@@ -65,17 +64,28 @@ if ($methode == 'testtest') {
 }
 
 if ($methode == 'activeHotSpot') {
+  if (is_object($_USER_GLOBAL) && $_USER_GLOBAL->getProfils() != 'admin') {
+    throw new Exception(__('Vous n\'êtes pas autorisé à effectuer cette action', __FILE__), -32001);
+  }
   $atlas = eqLogic::byLogicalId('wifi', 'atlas');
+  $atlas->setConfiguration('wifiEnabled', true);
   $atlas->setConfiguration('hotspotEnabled', true);
-  if ($params['ssidHotspot']) {
+  if (($params['ssidHotspot'] ?? '') !== '') {
     $atlas->setConfiguration('ssidHotspot', $params['ssidHotspot']);
   }
-  if ($params['mdpHotspot']) {
+  if (($params['mdpHotspot'] ?? '') !== '') {
     $atlas->setConfiguration('mdpHotspot', $params['mdpHotspot']);
   }
+  $generatePassword = $atlas->getConfiguration('mdpHotspot', '') === '';
   $atlas->save();
-  atlas::testHotspot();
-  $jsonrpc->makeSuccess();
+  plugin::byId('atlas')->launch('cron5');
+
+  $result = ['status' => 'accepted', 'ssid' => $atlas->getConfiguration('ssidHotspot')];
+  if ($generatePassword) {
+    $result['password'] = $atlas->getConfiguration('mdpHotspot');
+  }
+  header('Cache-Control: no-store');
+  $jsonrpc->makeSuccess($result);
 }
 
 throw new Exception(__('Aucune demande', __FILE__));

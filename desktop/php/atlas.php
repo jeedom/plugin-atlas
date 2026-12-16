@@ -173,7 +173,12 @@ $eqLogics = eqLogic::byType($plugin->getId());
 							<div class="form-group wifihotspot" style="display:none">
 								<label class="col-sm-4 control-label">{{Clef du hotspot}}</label>
 								<div class="col-sm-6">
-									<input type="password" class="eqLogicAttr form-control" data-l1key="configuration" data-l2key="mdpHotspot" />
+									<div class="input-group">
+										<input type="text" class="eqLogicAttr inputPassword form-control roundedLeft" autocomplete="off" data-l1key="configuration" data-l2key="mdpHotspot" />
+										<span class="input-group-btn">
+											<a class="btn btn-default form-control bt_showPass roundedRight" title="{{Afficher ou masquer la clé du hotspot}}"><i class="fas fa-eye"></i></a>
+										</span>
+									</div>
 								</div>
 							</div>
 							<div class="form-group wifihotspot" style="display:none">

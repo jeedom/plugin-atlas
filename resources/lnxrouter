@@ -1,5 +1,11 @@
 #!/bin/bash
 
+# Jeedom Atlas changes relative to https://github.com/garywill/linux-router/tree/0.6.6
+# - Repeatable --dhcp-host, --password-stdin and interface diagnostics.
+# - Compact PID list filtered by -i, synchronous stop by PID, no process-group kill.
+# - Start the daemon through Bash and report hostapd failures and startup completion.
+# - Select iptables per instance, tolerate missing xt_comment and missing undo scripts.
+
 VERSION=0.6.6
 PROGNAME="$(basename $0)"
 
@@ -82,6 +88,7 @@ Options:
                             Create WiFi access point
     -p, --password <password>
                             WiFi password
+    --password-stdin        Read the WiFi password from standard input
     --qr                    Show WiFi QR code in terminal
 
     --hidden                Hide access point (not broadcast SSID)
@@ -112,7 +119,7 @@ Options:
 
   Instance managing:
     --daemon                Run in background
-    -l, --list-running      Show running instances
+    -l, --list-running      Show running instances (use -i to filter by interface)
     --lc, --list-clients <id|interface>
                             List clients of an instance. Or list neighbors of
                             an interface, even if it isn't handled by us.
@@ -177,6 +184,7 @@ define_global_variables(){
     ##### wifi hotspot
     # user options
     HIDDEN=0 # hidden wifi hotspot
+    PASSWORD_STDIN=0
     WIFI_IFACE=
     CHANNEL=default
     WPA_VERSION=2
@@ -346,6 +354,10 @@ parse_user_options(){
             -p|--password)
                 shift
                 PASSPHRASE="$1"
+                shift
+                ;;
+            --password-stdin)
+                PASSWORD_STDIN=1
                 shift
                 ;;
             --qr)
@@ -844,8 +856,21 @@ nm_restore_manage() {
 #=========
 check_iptables()
 {
-    echo
-    iptables --version
+    local version
+    IPTABLES=iptables
+    version=$(iptables --version)
+    # Older Atlas kernels have ip_tables but no nf_tables. Keep the system default intact.
+    if [[ $version == *nf_tables* ]] && ! iptables -w 2 -t nat -S >/dev/null &&
+        iptables-legacy -w 2 -t nat -S >/dev/null; then
+        echo "WARN: nft NAT unavailable, using iptables-legacy for this instance" >&2
+        IPTABLES=iptables-legacy
+        version=$(iptables-legacy --version)
+    fi
+    echo "$version"
+    if [[ $version == *legacy* ]] && ! modprobe -q xt_comment; then
+        echo "WARN: xt_comment unavailable, omitting rule comments" >&2
+        NETFILTER_XT_MATCH_COMMENT=0
+    fi
 
     if which firewall-cmd > /dev/null 2>&1; then
         if [[ "$(firewall-cmd --state 2>&1)" == "running" ]]; then
@@ -899,7 +924,7 @@ iptb()
     done
 
 
-    [[ "$FoS" == "4" ]] && CMD_HEAD="iptables -w "
+    [[ "$FoS" == "4" ]] && CMD_HEAD="$IPTABLES -w "
     [[ "$FoS" == "6" ]] && CMD_HEAD="ip6tables -w "
 
     [[ "$Vis" == 'v' ]] && MOUTH="-v"
@@ -1265,6 +1290,7 @@ list_running() {
     for x in $(list_running_conf); do
         IFACE=${x#*.}
         IFACE=${IFACE%%.*}
+        [[ -n "$CONN_IFACE" && "$IFACE" != "$CONN_IFACE" ]] && continue
         subn_iface=$(cat $x/subn_iface)
 
         if [[ $IFACE == $subn_iface ]]; then
@@ -1420,15 +1446,16 @@ has_running_instance() {
 }
 
 is_running_pid() {
-    list_running | grep -E "^${1} " > /dev/null 2>&1
+    [[ $1 =~ ^[0-9]+$ ]] && list_running | grep -Eq "^${1}( |$)"
 }
 
 send_stop() {
     local x
 
     # send stop signal to specific pid
-    if is_running_pid $1; then
-        kill -USR1 $1
+    if is_running_pid "$1"; then
+        # Wait for cleanup to finish before the next instance takes over the interface.
+        kill -USR1 "$1" && timeout 10 tail --pid="$1" -f /dev/null
         return
     fi
 
@@ -1479,7 +1506,7 @@ check_other_functions(){
     if [[ -n "$STOP_ID" ]]; then
         echo "Trying to kill $PROGNAME instance associated with $STOP_ID..."
         send_stop "$STOP_ID"
-        exit 0
+        exit $?
     fi
 }
 
@@ -1488,8 +1515,18 @@ daemonizing_check(){
     if [[ $DAEMONIZE -eq 1 && $RUNNING_AS_DAEMON -eq 0 ]]; then
         echo "Running as Daemon..."
         # run a detached lnxrouter
-        RUNNING_AS_DAEMON=1 setsid "$0" "${ARGS[@]}" &
-        exit 0
+        RUNNING_AS_DAEMON=1 setsid bash "$0" "${ARGS[@]}" <&0 &
+        local pid=$! dir i
+        # keep_running.pid is written after hostapd, NAT and DHCP have started.
+        for ((i=0; i<50; i++)); do
+            kill -0 "$pid" 2>/dev/null || exit 1
+            dir=$(get_confdir_from_pid "$pid")
+            [[ -n "$dir" && -s "$dir/keep_running.pid" ]] && exit 0
+            sleep 0.5
+        done
+        echo "ERROR: Timed out waiting for hotspot startup" >&2
+        kill -TERM "$pid"
+        exit 1
     fi
 }
 
@@ -1884,6 +1921,7 @@ run_wifi_ap_processes() {
     #echo -n "hostapd PID: " ; cat $CONFDIR/hostapd.pid
     pid_watchdog $HOSTAPD_PID 10 "hostapd failed" &
     sleep 3
+    kill -0 "$HOSTAPD_PID" 2>/dev/null || die "hostapd failed"
 }
 
 start_dnsmasq() {
@@ -1947,6 +1985,13 @@ check_other_functions
 
 # if user choose to daemonize, will start new background process and exit this
 daemonizing_check
+
+if [[ $PASSWORD_STDIN == 1 ]]; then
+    if ! IFS= read -r PASSPHRASE || [[ -z $PASSPHRASE ]]; then
+        echo "ERROR: Missing WiFi password on standard input" >&2
+        exit 1
+    fi
+fi
 
 # check if wifi will work on this system and user settings
 [[ $WIFI_IFACE ]] && check_wifi_settings

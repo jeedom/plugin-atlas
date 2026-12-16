@@ -384,26 +384,13 @@ class atlas extends eqLogic {
       if ($atlas->getIsEnable() != 1) {
         continue;
       };
-      if (!file_exists("/sys/class/net/eth0/operstate")) {
-        $ethup = 0;
-      } else {
-        $ethup = (trim(file_get_contents("/sys/class/net/eth0/operstate")) == 'up') ? 1 : 0;
-      }
-      if (!file_exists("/sys/class/net/wlan0/operstate")) {
-        $wifiup = 0;
-      } else {
-        $wifiup = (trim(file_get_contents("/sys/class/net/wlan0/operstate")) == 'up') ? 1 : 0;
-      }
+      $interfaces = self::getInterfaces();
       $wifisignal = str_replace('.', '', shell_exec("sudo tail -n +3 /proc/net/wireless | awk '{ print $3 }'"));
-      $wifiIp = shell_exec("sudo ifconfig wlan0 | grep -Eo 'inet (addr:)?([0-9]*\.){3}[0-9]*' | grep -Eo '([0-9]*\.){3}[0-9]*' | grep -v '127.0.0.1'");
-      $lanIp = shell_exec("sudo ifconfig eth0 | grep -Eo 'inet (addr:)?([0-9]*\.){3}[0-9]*' | grep -Eo '([0-9]*\.){3}[0-9]*' | grep -v '127.0.0.1'");
-      log::add(__CLASS__, 'debug', 'Lan Ip is :' . $lanIp);
-      log::add(__CLASS__, 'debug', 'Wifi Ip is :' . $wifiIp);
-      $atlas->checkAndUpdateCmd('isconnect', $wifiup);
-      $atlas->checkAndUpdateCmd('isconnecteth', $ethup);
+      $atlas->checkAndUpdateCmd('isconnect', (int) (($interfaces['wlan0']['operstate'] ?? '') == 'UP'));
+      $atlas->checkAndUpdateCmd('isconnecteth', (int) (($interfaces['lan']['operstate'] ?? '') == 'UP'));
       $atlas->checkAndUpdateCmd('signal', $wifisignal);
-      $atlas->checkAndUpdateCmd('lanip', $lanIp);
-      $atlas->checkAndUpdateCmd('wifiip', $wifiIp);
+      $atlas->checkAndUpdateCmd('lanip', $interfaces['lan']['ip'] ?? '');
+      $atlas->checkAndUpdateCmd('wifiip', $interfaces['wlan0']['ip'] ?? '');
       if ($atlas->getConfiguration('wifiEnabled', 0) == 1) {
         $atlas->checkAndUpdateCmd('ssid', $atlas->getConfiguration('wifiSsid', ''));
       } else {
@@ -414,14 +401,17 @@ class atlas extends eqLogic {
 
   /* ----- SECURITY IP ----- */
 
-  public static function securityIp($type = 'eth0') {
-    //verif ip
-    $ipEth = trim(shell_exec('ip addr show ' . $type . ' | grep "inet\b" | awk \'{print $2}\' | cut -d/ -f1'));
-    if ($ipEth == '' || !$ipEth) {
-      log::add(__CLASS__, 'debug', __('Aucune adresse IP détectée sur', __FILE__) . ' ' . $type . '. ' .  __('Passage en 100M/TX', __FILE__));
-      shell_exec('sudo ethtool -s ' . $type . ' speed 100 duplex full autoneg on');
+  public static function securityIp($type = 'lan') {
+    $interface = self::getInterfaces()[$type] ?? null;
+    if ($interface === null) {
+      return;
+    }
+    $type = $interface['ifname'];
+    if ($interface['ip'] == '') {
+      log::add(__CLASS__, 'debug', __('Aucune adresse IP détectée sur', __FILE__) . ' ' . $type . '. ' . __('Passage en 100M/TX', __FILE__));
+      shell_exec(system::getCmdSudo() . 'ethtool -s ' . escapeshellarg($type) . ' speed 100 duplex full autoneg on');
     } else {
-      log::add(__CLASS__, 'debug', 'ip ok sur ' . $type . ' / ' . $ipEth);
+      log::add(__CLASS__, 'debug', 'ip ok sur ' . $type . ' / ' . $interface['ip']);
     }
   }
 
@@ -500,82 +490,99 @@ class atlas extends eqLogic {
     return $return;
   }
 
-  public static function getMac($_interface = 'eth0') {
-    $interfaceIp = shell_exec("sudo ifconfig $_interface | grep -Eo 'inet (addr:)?([0-9]*\.){3}[0-9]*' | grep -Eo '([0-9]*\.){3}[0-9]*' | grep -v '127.0.0.1'");
-    $interfaceMac = shell_exec("sudo ip addr show $_interface | grep -i 'link/ether' | grep -o -E '([[:xdigit:]]{1,2}:){5}[[:xdigit:]]{1,2}' | sed -n 1p");
-    return [$interfaceMac, $interfaceIp];
+  private static function getInterfaces() {
+    $interfaces = [];
+    foreach (network::getInterfacesInfo() ?? [] as $interface) {
+      $interface['ip'] = '';
+      foreach ($interface['addr_info'] as $address) {
+        if ($address['family'] == 'inet') {
+          $interface['ip'] = $address['local'];
+          break;
+        }
+      }
+      $interfaces[$interface['ifname']] = $interface;
+    }
+    $interfaces['lan'] = $interfaces['end0'] ?? $interfaces['eth0'] ?? null;
+    return $interfaces;
+  }
+
+  public static function getMac($_interface = 'lan') {
+    $interface = self::getInterfaces()[$_interface] ?? [];
+    return [$interface['address'] ?? '', $interface['ip'] ?? ''];
   }
 
   public function wifiConnect() {
-    if ($this->getConfiguration('wifiEnabled') == true) {
-      self::activeHotSpot();
-      if ($this->getConfiguration('hotspotEnabled') == true) {
-        return;
-      } else {
-        $ssid = $this->getConfiguration('wifiSsid', '');
-      }
-      if (self::isWificonnected($ssid) === false) {
-        log::add(__CLASS__, 'debug', __('Non connecté à', __FILE__) . ' ' . $ssid . '. ' . __('Connexion en cours...', __FILE__));
-        shell_exec("sudo ip link set wlan0");
-        if (self::isWifiProfileexist($ssid) === true) {
-          $exec = "sudo nmcli con up '" . $ssid . "'";
-        } else {
-          $password = $this->getConfiguration('wifiPassword', '');
-          if ($password != '') {
-            $exec = "sudo nmcli dev wifi connect '" . $ssid . "' password '" . $password . "'";
-          } else {
-            $exec = "sudo nmcli dev wifi connect '" . $ssid . "'";
-          }
-        }
-        log::add(__CLASS__, 'debug', 'Executing ' . $exec);
-        shell_exec($exec);
-      }
-    } else {
-      log::add(__CLASS__, 'debug', 'Executing sudo nmcli dev disconnect wlan0');
-      shell_exec('sudo nmcli dev disconnect wlan0');
+    if (!self::activeHotSpot()) {
+      return;
     }
+    $sudo = system::getCmdSudo();
+    if (!$this->getConfiguration('wifiEnabled')) {
+      shell_exec($sudo . 'nmcli dev disconnect wlan0');
+      return;
+    }
+    $ssid = $this->getConfiguration('wifiSsid', '');
+    if ($this->getConfiguration('hotspotEnabled') || $ssid === '' || self::isWificonnected($ssid)) {
+      return;
+    }
+    log::add(__CLASS__, 'debug', __('Non connecté à', __FILE__) . ' ' . $ssid . '. ' . __('Connexion en cours...', __FILE__));
+    shell_exec($sudo . 'ip link set wlan0 up');
+    if (self::isWifiProfileexist($ssid)) {
+      $exec = 'nmcli con up ' . escapeshellarg($ssid);
+    } else {
+      $exec = 'nmcli dev wifi connect ' . escapeshellarg($ssid);
+      $password = $this->getConfiguration('wifiPassword', '');
+      if ($password !== '') {
+        $exec .= ' password ' . escapeshellarg($password);
+      }
+    }
+    shell_exec($sudo . $exec);
   }
 
   /* ----- FIN WIFI ----- */
 
   /* ----- HotSpot ----- */
 
-  public function testHotspot() {
-    $linkForHotspot = __DIR__ . '/../../resources/lnxrouter';
-    if ($this->getConfiguration('hotspotEnabled') == true) {
-      $pid = shell_exec("sudo bash " . $linkForHotspot . " -l");
-      if ($pid != "") {
-        self::activeHotSpot();
-      }
+  private function getValidatedHotspotCredentials() {
+    $ssid = $this->getConfiguration('ssidHotspot');
+    $mdp = $this->getConfiguration('mdpHotspot');
+    if (!is_string($ssid) || $ssid === '' || strlen($ssid) > 32) {
+      throw new atlasHotspotException(__('Le SSID du hotspot doit contenir entre 1 et 32 octets.', __FILE__));
     }
+    if (!is_string($mdp) || strlen($mdp) < 8 || strlen($mdp) > 63) {
+      throw new atlasHotspotException(__('La clé du hotspot doit contenir entre 8 et 63 octets.', __FILE__));
+    }
+    return [$ssid, $mdp];
   }
 
   public static function activeHotSpot() {
-    log::add(__CLASS__, 'debug', __('Activation du Hotspot.', __FILE__));
-    $linkForHotspot = __DIR__ . '/../../resources/lnxrouter';
-    $wlanLink = 'wlan0';
-    $atlas = eqLogic::byLogicalId('wifi', __CLASS__);
-    $interfaceInfo = self::getMac();
-    $macAddress = $interfaceInfo[1];
-    $strMac = str_replace(':', '', $macAddress);
-    $wifiPostFix = substr($strMac, -4);
-    if (!is_object($atlas)) {
-      log::add(__CLASS__, 'debug', __('Hotspot : erreur 1.', __FILE__));
-      return;
+    // Éviter deux démarrages simultanés par le cron et la sauvegarde de l'équipement.
+    $lock = fopen(jeedom::getTmpFolder(__CLASS__) . '/hotspot.lock', 'ce');
+    if (!$lock || !flock($lock, LOCK_EX)) {
+      log::add(__CLASS__, 'error', __('Impossible de verrouiller la configuration du hotspot.', __FILE__));
+      return false;
     }
-    if ($atlas->getConfiguration('hotspotEnabled') == true) {
-      log::add(__CLASS__, 'debug', __('Hotspot activé.', __FILE__));
-      $atlas->setConfiguration('dns', 'wlan0');
-      $atlas->setConfiguration('forwardingIPV4', true);
-      $ssid = $atlas->getConfiguration('ssidHotspot', 'JeedomAtlas-' . $wifiPostFix);
-      $mdp = $atlas->getConfiguration('mdpHotspot', $strMac);
-      if ($ssid == 'JeedomAtlas-' . $wifiPostFix) {
-        $atlas->setConfiguration('ssidHotspot', 'JeedomAtlas-' . $wifiPostFix);
+    $atlas = eqLogic::byLogicalId('wifi', __CLASS__);
+    if (!is_object($atlas)) {
+      return false;
+    }
+    $enabled = $atlas->getConfiguration('wifiEnabled') && $atlas->getConfiguration('hotspotEnabled');
+    if ($enabled) {
+      try {
+        [$ssid, $mdp] = $atlas->getValidatedHotspotCredentials();
+      } catch (atlasHotspotException $e) {
+        log::add(__CLASS__, 'error', $e->getMessage());
+        return false;
       }
-      if ($mdp == $strMac) {
-        $atlas->setConfiguration('mdpHotspot', $strMac);
-      }
-      $hotspotOptions = ' --daemon --ap ' . escapeshellarg($wlanLink) . ' ' . escapeshellarg($ssid) . ' -p ' . escapeshellarg($mdp);
+    }
+    $router = system::getCmdSudo() . 'bash ' . escapeshellarg(__DIR__ . '/../../resources/lnxrouter');
+    $log = ' >> ' . escapeshellarg(log::getPathToLog('atlas_hotspot')) . ' 2>&1';
+    exec($router . ' -l -i wlan0', $instances, $status);
+    if ($status != 0) {
+      log::add(__CLASS__, 'error', __('Impossible de lister les instances du hotspot.', __FILE__));
+      return false;
+    }
+    if ($enabled) {
+      $hotspotOptions = ' --daemon --ap wlan0 ' . escapeshellarg($ssid) . ' --password-stdin';
       $gateway = self::getHotspotGateway($atlas);
       if ($gateway !== null) {
         $hotspotOptions .= ' -g ' . escapeshellarg($gateway);
@@ -588,34 +595,40 @@ class atlas extends eqLogic {
         log::add(__CLASS__, 'warning', __('Réservations DHCP du Hotspot ignorées : la passerelle du Hotspot n\'est pas fixe.', __FILE__));
       }
 
-      $signature = sha1($hotspotOptions);
-      $pid = trim((string) shell_exec('sudo bash ' . $linkForHotspot . ' -l'));
-      if ($pid != '' && cache::byKey('atlas::hotspotSignature')->getValue('') == $signature) {
+      $signature = sha1($hotspotOptions . "\0" . $mdp);
+      if (count($instances) == 1 && cache::byKey('atlas::hotspotSignature')->getValue('') === $signature) {
         log::add(__CLASS__, 'debug', __('Hotspot déjà actif avec la même configuration, pas de redémarrage.', __FILE__));
-        return;
+        return true;
       }
-
-      $atlas->save();
-      log::add(__CLASS__, 'debug', 'Executing sudo nmcli dev disconnect wlan0');
-      shell_exec('sudo nmcli dev disconnect wlan0');
-      shell_exec('sudo systemctl daemon-reload');
-      if ($pid != '') {
-        $log = shell_exec('sudo bash ' . $linkForHotspot . ' --stop ' . escapeshellarg(strtok($pid, " \n")) . ' 2>&1');
-        log::add(__CLASS__, 'debug', 'Hotspot > ' . $log);
-      }
-      log::add(__CLASS__, 'debug', __('Mise en place du Profil Hotspot.', __FILE__));
-      shell_exec('sudo bash ' . $linkForHotspot . $hotspotOptions . ' > /dev/null 2>&1');
-      cache::set('atlas::hotspotSignature', $signature);
-    } else {
-      shell_exec('sudo systemctl daemon-reload');
-      shell_exec('sudo ifconfig wlan0 up');
-      $pid = trim((string) shell_exec('sudo bash ' . $linkForHotspot . ' -l'));
-      if ($pid != '') {
-        $log = shell_exec('sudo bash ' . $linkForHotspot . ' --stop ' . escapeshellarg(strtok($pid, " \n")) . ' 2>&1');
-        log::add(__CLASS__, 'debug', 'Hotspot > ' . $log);
-      }
-      cache::delete('atlas::hotspotSignature');
     }
+
+    $stopFailed = false;
+    foreach ($instances as $instance) {
+      exec($router . ' -i wlan0 --stop ' . (int) $instance . $log, $output, $status);
+      if ($status != 0) {
+        $stopFailed = true;
+      }
+    }
+    if ($stopFailed) {
+      log::add(__CLASS__, 'error', __('Impossible d’arrêter le hotspot. Consultez le log atlas_hotspot.', __FILE__));
+      return false;
+    }
+    cache::delete('atlas::hotspotSignature');
+    if (!$enabled) {
+      return true;
+    }
+
+    shell_exec(system::getCmdSudo() . 'nmcli dev disconnect wlan0');
+    $process = popen($router . $hotspotOptions . $log, 'w');
+    if ($process) {
+      fwrite($process, $mdp . "\n");
+    }
+    if (!$process || pclose($process) != 0) {
+      log::add(__CLASS__, 'error', __('Échec du démarrage du hotspot. Consultez le log atlas_hotspot.', __FILE__));
+      return false;
+    }
+    cache::set('atlas::hotspotSignature', $signature);
+    return true;
   }
 
   /**
@@ -626,18 +639,12 @@ class atlas extends eqLogic {
    * Le contrôle de conflit ignore wlan0 et les interfaces virtuelles créées par lnxrouter (x0wlan0...),
    * qui portent l'adresse du hotspot lui-même lorsqu'il est actif.
    *
-   * Initialise la configuration avec la valeur par défaut si elle est vide (sans sauvegarder).
-   *
    * @param eqLogic $atlas Équipement wifi du plugin
    * @return string|null Adresse de passerelle, ou null pour laisser lnxrouter choisir
    *                     (adresse invalide ou sous-réseau déjà utilisé par une autre interface)
    */
   public static function getHotspotGateway($atlas) {
-    $gateway = trim($atlas->getConfiguration('gatewayHotspot', ''));
-    if ($gateway == '') {
-      $gateway = '192.168.50.1';
-      $atlas->setConfiguration('gatewayHotspot', $gateway);
-    }
+    $gateway = trim($atlas->getConfiguration('gatewayHotspot'));
     // Adresse IPv4 privée, hors adresse réseau/broadcast et hors plage DHCP de lnxrouter (.10 à .250)
     $lastByte = (int) substr($gateway, strrpos($gateway, '.') + 1);
     if (!filter_var($gateway, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
@@ -647,11 +654,15 @@ class atlas extends eqLogic {
       return null;
     }
     $subnetPrefix = substr($gateway, 0, strrpos($gateway, '.') + 1);
-    $addresses = shell_exec("ip -4 -o addr show | awk '\$2 !~ /^(x[0-9]+)?wlan0\$/ {print \$4}'");
-    foreach (explode("\n", trim((string) $addresses)) as $address) {
-      if ($address != '' && strpos($address, $subnetPrefix) === 0) {
-        log::add(__CLASS__, 'error', __('Le sous-réseau du Hotspot est déjà utilisé par une autre interface, sous-réseau aléatoire utilisé :', __FILE__) . ' ' . $address);
-        return null;
+    foreach (network::getInterfacesInfo() ?? [] as $interface) {
+      if (preg_match('/^(x[0-9]+)?wlan0$/', $interface['ifname'])) {
+        continue;
+      }
+      foreach ($interface['addr_info'] as $address) {
+        if ($address['family'] == 'inet' && strpos($address['local'], $subnetPrefix) === 0) {
+          log::add(__CLASS__, 'error', __('Le sous-réseau du Hotspot est déjà utilisé par une autre interface, sous-réseau aléatoire utilisé :', __FILE__) . ' ' . $address['local']);
+          return null;
+        }
       }
     }
     return $gateway;
@@ -709,6 +720,24 @@ class atlas extends eqLogic {
 
 
   /* ----- FIN ----- */
+
+  public function preSave() {
+    if (!$this->getConfiguration('wifiEnabled') || !$this->getConfiguration('hotspotEnabled')) {
+      return;
+    }
+    $this->setConfiguration('dns', 'wlan0');
+    $this->setConfiguration('forwardingIPV4', true);
+    if ($this->getConfiguration('ssidHotspot') === '') {
+      $this->setConfiguration('ssidHotspot', 'JeedomAtlas-' . substr(str_replace(':', '', self::getMac()[0]), -4));
+    }
+    if ($this->getConfiguration('mdpHotspot') === '') {
+      $this->setConfiguration('mdpHotspot', config::genKey(16));
+    }
+    $this->getValidatedHotspotCredentials();
+    if (trim($this->getConfiguration('gatewayHotspot')) === '') {
+      $this->setConfiguration('gatewayHotspot', '192.168.50.1');
+    }
+  }
 
   public function postSave() {
     $connect = $this->getCmd(null, 'connect');
@@ -803,9 +832,11 @@ class atlas extends eqLogic {
   }
 
   public function postAjax() {
-    $this->wifiConnect();
+    plugin::byId(__CLASS__)->launch('cron5');
   }
 }
+
+class atlasHotspotException extends InvalidArgumentException {}
 
 class atlasCmd extends cmd {
 
@@ -817,13 +848,10 @@ class atlasCmd extends cmd {
     $action = $this->getLogicalId();
     switch ($action) {
       case 'connect':
-        $eqLogic->setConfiguration('wifiEnabled', true);
-        $eqLogic->save();
-        break;
       case 'disconnect':
-        $eqLogic->setConfiguration('wifiEnabled', false);
+        $eqLogic->setConfiguration('wifiEnabled', $action == 'connect');
         $eqLogic->save();
-        break;
+        return plugin::byId('atlas')->launch('cron5');
       case 'repair':
         $ssidConf = $eqLogic->getConfiguration('wifiSsid');
         if ($ssidConf == "") {

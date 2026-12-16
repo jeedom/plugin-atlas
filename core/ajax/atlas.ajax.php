@@ -58,12 +58,10 @@ try {
 		ajax::success(atlas::writeInterfaceFile());
 	}
 
-	if (init('action') == 'wifiConnect') {
-		ajax::success(atlas::wifiConnect());
-	}
-
-	if (init('action') == 'wifiDisConnect') {
-		ajax::success(atlas::wifiDisConnect());
+	if (in_array(init('action'), ['wifiConnect', 'wifiDisConnect'])) {
+		$atlas = eqLogic::byLogicalId('wifi', 'atlas');
+		$action = init('action') == 'wifiConnect' ? 'connect' : 'disconnect';
+		ajax::success($atlas->getCmd('action', $action)->execCmd());
 	}
 
 
