@@ -21,6 +21,17 @@ require_once dirname(__FILE__) . '/../../../core/php/core.inc.php';
 $filename = '/etc/apt/sources.list.d/armbian.list';
 $cmdArmBian = "sudo sed -i 's|^deb http://apt.armbian.com|#deb http://apt.armbian.com|g' $filename";
 
+function atlas_saveEquipments() {
+	foreach (eqLogic::byType('atlas') as $atlas) {
+		try {
+			$atlas->save();
+		} catch (atlasHotspotException $e) {
+			// Une ancienne configuration invalide ne doit pas bloquer la mise à jour.
+			log::add('atlas', 'error', $e->getMessage());
+		}
+	}
+}
+
 function atlas_install() {
 	$eqLogic = atlas::byLogicalId('wifi', 'atlas');
 	if (!is_object($eqLogic)) {
@@ -34,9 +45,7 @@ function atlas_install() {
 		$eqLogic->setIsEnable(1);
 		$eqLogic->save();
 	}
-	foreach (eqLogic::byType('atlas') as $atlas) {
-		$atlas->save();
-	}
+	atlas_saveEquipments();
 
 	exec($cmdArmBian);
 	exec('apt-get update');
@@ -55,9 +64,7 @@ function atlas_update() {
 		$eqLogic->setIsEnable(1);
 		$eqLogic->save();
 	}
-	foreach (eqLogic::byType('atlas') as $atlas) {
-		$atlas->save();
-	}
+	atlas_saveEquipments();
 
 	exec($cmdArmBian);
 	exec('apt-get update');

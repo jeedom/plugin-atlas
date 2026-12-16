@@ -542,6 +542,18 @@ class atlas extends eqLogic {
 
   /* ----- HotSpot ----- */
 
+  private function getValidatedHotspotCredentials() {
+    $ssid = $this->getConfiguration('ssidHotspot');
+    $mdp = $this->getConfiguration('mdpHotspot');
+    if (!is_string($ssid) || $ssid === '' || strlen($ssid) > 32) {
+      throw new atlasHotspotException(__('Le SSID du hotspot doit contenir entre 1 et 32 octets.', __FILE__));
+    }
+    if (!is_string($mdp) || strlen($mdp) < 8 || strlen($mdp) > 63) {
+      throw new atlasHotspotException(__('La clé du hotspot doit contenir entre 8 et 63 octets.', __FILE__));
+    }
+    return [$ssid, $mdp];
+  }
+
   public static function activeHotSpot() {
     // Éviter deux démarrages simultanés par le cron et la sauvegarde de l'équipement.
     $lock = fopen(jeedom::getTmpFolder(__CLASS__) . '/hotspot.lock', 'ce');
@@ -553,6 +565,15 @@ class atlas extends eqLogic {
     if (!is_object($atlas)) {
       return false;
     }
+    $enabled = $atlas->getConfiguration('wifiEnabled') && $atlas->getConfiguration('hotspotEnabled');
+    if ($enabled) {
+      try {
+        [$ssid, $mdp] = $atlas->getValidatedHotspotCredentials();
+      } catch (atlasHotspotException $e) {
+        log::add(__CLASS__, 'error', $e->getMessage());
+        return false;
+      }
+    }
     $router = system::getCmdSudo() . 'bash ' . escapeshellarg(__DIR__ . '/../../resources/lnxrouter');
     $log = ' >> ' . escapeshellarg(log::getPathToLog('atlas_hotspot')) . ' 2>&1';
     exec($router . ' -l -i wlan0', $instances, $status);
@@ -560,10 +581,7 @@ class atlas extends eqLogic {
       log::add(__CLASS__, 'error', __('Impossible de lister les instances du hotspot.', __FILE__));
       return false;
     }
-    $enabled = $atlas->getConfiguration('wifiEnabled') && $atlas->getConfiguration('hotspotEnabled');
     if ($enabled) {
-      $ssid = $atlas->getConfiguration('ssidHotspot');
-      $mdp = $atlas->getConfiguration('mdpHotspot');
       $hotspotOptions = ' --daemon --ap wlan0 ' . escapeshellarg($ssid) . ' --password-stdin';
       $gateway = self::getHotspotGateway($atlas);
       if ($gateway !== null) {
@@ -715,6 +733,7 @@ class atlas extends eqLogic {
     if ($this->getConfiguration('mdpHotspot') === '') {
       $this->setConfiguration('mdpHotspot', config::genKey(16));
     }
+    $this->getValidatedHotspotCredentials();
     if (trim($this->getConfiguration('gatewayHotspot')) === '') {
       $this->setConfiguration('gatewayHotspot', '192.168.50.1');
     }
@@ -816,6 +835,8 @@ class atlas extends eqLogic {
     plugin::byId(__CLASS__)->launch('cron5');
   }
 }
+
+class atlasHotspotException extends InvalidArgumentException {}
 
 class atlasCmd extends cmd {
 

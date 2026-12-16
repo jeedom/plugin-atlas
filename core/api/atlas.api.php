@@ -70,10 +70,10 @@ if ($methode == 'activeHotSpot') {
   $atlas = eqLogic::byLogicalId('wifi', 'atlas');
   $atlas->setConfiguration('wifiEnabled', true);
   $atlas->setConfiguration('hotspotEnabled', true);
-  if (!empty($params['ssidHotspot'])) {
+  if (($params['ssidHotspot'] ?? '') !== '') {
     $atlas->setConfiguration('ssidHotspot', $params['ssidHotspot']);
   }
-  if (!empty($params['mdpHotspot'])) {
+  if (($params['mdpHotspot'] ?? '') !== '') {
     $atlas->setConfiguration('mdpHotspot', $params['mdpHotspot']);
   }
   $generatePassword = $atlas->getConfiguration('mdpHotspot', '') === '';

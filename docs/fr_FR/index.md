@@ -119,7 +119,7 @@ Le mode Hotspot vous permet de transformer votre box Atlas en **point d'accès W
 ### Activation
 
 1. Dans la partie **Wifi** du plugin, activez le WiFi puis cochez **Hotspot**.
-2. Saisissez un nom de réseau et une clé de 8 à 63 caractères. Si les champs sont vides, le plugin propose un nom basé sur l’adresse MAC Ethernet et génère une clé aléatoire de 16 caractères.
+2. Saisissez un nom de réseau de 1 à 32 octets et une clé de 8 à 63 octets. Un caractère accentué peut occuper plusieurs octets. Si les champs sont vides, le plugin propose un nom basé sur l’adresse MAC Ethernet et génère une clé aléatoire de 16 caractères.
 3. **Sauvegardez**. Le hotspot démarre en arrière-plan. Après le rechargement de la page, cliquez sur l’icône en forme d’œil à côté de la clé pour l’afficher ou la masquer.
 
 > ⚠️ **Attention** : Cette fonctionnalité est en version BETA. Des améliorations sont en cours.
