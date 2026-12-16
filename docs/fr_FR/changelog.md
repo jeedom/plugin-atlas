@@ -8,6 +8,7 @@
 
 # 16/12/2026
 
+- Sur l’image Atlas native Debian 12, activation des mises à jour automatiques de sécurité Debian, sans mise à jour du noyau ni redémarrage automatique de la box.
 - **Après la mise à jour**, si le hotspot est coché et le WiFi désactivé, le hotspot s’arrête au prochain contrôle. Activez les deux options pour le conserver.
 - Arrêt de toutes les instances du hotspot sur wlan0 avant une relance.
 - Application des réglages WiFi en arrière-plan après sauvegarde ou activation par API.
