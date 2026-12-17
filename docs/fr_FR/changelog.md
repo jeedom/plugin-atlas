@@ -8,6 +8,7 @@
 
 # 17/12/2026
 
+- WiFi : le réseau enregistré reste sélectionné même s'il n'est pas détecté lors du scan (mention « Non détecté lors du scan ») au lieu d'être remplacé par le premier réseau de la liste, ce qui pouvait connecter la box au mauvais réseau à la sauvegarde.
 - Ajout d'une option **Tentatives de reconnexion** sur l'équipement WiFi : nombre de tentatives de reconnexion automatique au réseau (vide = 4 par défaut, 0 = illimité) ([#10](https://github.com/jeedom/plugin-atlas/issues/10))
 
 # 16/12/2026

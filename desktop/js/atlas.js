@@ -37,15 +37,49 @@ function printWifiList($forced = false) {
         $('#div_alert').showAlert({ message: data.result, level: 'danger' })
         return
       }
-      var options = ''
-      for (i in data.result) {
-        options += '<option value="' + i + '">'
-        options += data.result[i]['ssid'] + ' - Signal : ' + data.result[i]['signal'] + ' Canal : ' + data.result[i]['channel'] + ' Sécurité - ' + data.result[i]['security']
-        options += '</option>'
-      }
-      $('.eqLogicAttr[data-l1key=configuration][data-l2key=wifiSsid]').empty().html(options)
+      setWifiSsidOptions(data.result)
     }
   })
+}
+
+/**
+ * Remplit la liste des réseaux WiFi en conservant le réseau enregistré :
+ * s'il n'a pas été détecté lors du scan (hors de portée, SSID masqué...), il reste
+ * affiché et sélectionné avec la mention « Non détecté » au lieu d'être remplacé
+ * par le premier réseau de la liste.
+ * networks : résultat du scan ; undefined = réutiliser le dernier scan ; null = pas encore de scan.
+ * saved : réseau à sélectionner ; undefined = garder la sélection en cours.
+ */
+function setWifiSsidOptions(networks, saved) {
+  var select = $('.eqLogicAttr[data-l1key=configuration][data-l2key=wifiSsid]')
+  if (networks === undefined) {
+    networks = select.data('lastNetworks') || null
+  } else if (networks !== null) {
+    select.data('lastNetworks', networks)
+  }
+  if (saved === undefined || saved === null) {
+    saved = select.val() || select.data('savedSsid') || ''
+  }
+  select.data('savedSsid', saved)
+  select.empty()
+  if (saved === '') {
+    select.append($('<option>', { value: '' }).text('{{Sélectionnez un réseau}}'))
+  } else if (networks === null) {
+    select.append($('<option>', { value: saved }).text(saved))
+  } else if (!Object.prototype.hasOwnProperty.call(networks, saved)) {
+    select.append($('<option>', { value: saved }).text(saved + ' - {{Non détecté lors du scan}}'))
+  }
+  for (var ssid in networks) {
+    var network = networks[ssid]
+    select.append($('<option>', { value: ssid }).text(network['ssid'] + ' - Signal : ' + network['signal'] + ' Canal : ' + network['channel'] + ' Sécurité - ' + network['security']))
+  }
+  select.val(saved)
+}
+
+function printEqLogic(_eqLogic) {
+  // Le scan ne contient pas forcément le réseau enregistré : l'y remettre au chargement de l'équipement
+  var configuration = (_eqLogic && _eqLogic.configuration) || {}
+  setWifiSsidOptions(undefined, configuration.wifiSsid || '')
 }
 
 function printMacLan() {
