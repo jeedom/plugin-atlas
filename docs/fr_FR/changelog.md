@@ -6,6 +6,10 @@
 >
 >Pour rappel s'il n'y a pas d'information sur la mise à jour, c'est que celle-ci concerne uniquement de la mise à jour de documentation, de traduction ou de texte.
 
+# 17/12/2026
+
+- Ajout d'une option **Tentatives de reconnexion** sur l'équipement WiFi : nombre de tentatives de reconnexion automatique au réseau (vide = 4 par défaut, 0 = illimité) ([#10](https://github.com/jeedom/plugin-atlas/issues/10))
+
 # 16/12/2026
 
 - Retrait de la gestion des correctifs automatiques Debian du plugin. Le réglage et les alertes passent dans le Core Jeedom, onglet OS/DB.

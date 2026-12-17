@@ -158,6 +158,14 @@ $eqLogics = eqLogic::byType($plugin->getId());
 									<input type="password" class="eqLogicAttr form-control nohotspot" data-l1key="configuration" data-l2key="wifiPassword" />
 								</div>
 							</div>
+							<div class="form-group wifi" style="display:none">
+								<label class="col-sm-4 control-label">{{Tentatives de reconnexion}}
+									<sup><i class="fas fa-question-circle tooltips" title="{{Nombre de tentatives de reconnexion automatique au réseau WiFi.<br/>Vide : valeur par défaut (4 tentatives).<br/>0 : tentatives illimitées (utile si la box internet met du temps à démarrer).<br/>Le plugin relance aussi la connexion toutes les 5 minutes si le WiFi n'est pas connecté.}}"></i></sup>
+								</label>
+								<div class="col-sm-6">
+									<input type="number" min="0" max="1000" step="1" class="eqLogicAttr form-control nohotspot" data-l1key="configuration" data-l2key="wifiAutoconnectRetries" placeholder="{{Défaut (4)}}" />
+								</div>
+							</div>
 							<div class="form-group">
 								<label class="col-sm-4 control-label">{{Hotspot}}</label>
 								<div class="col-sm-6">
