@@ -100,7 +100,20 @@ Le plugin Atlas vous permet de connecter facilement votre box Atlas à un résea
 3. **Activez** l'équipement
 4. Sélectionnez votre réseau WiFi (2.4 GHz ou 5 GHz)
 5. Entrez le **mot de passe** (si nécessaire)
-6. **Sauvegardez**
+6. Optionnel : réglez les **tentatives de reconnexion** (voir ci-dessous)
+7. **Sauvegardez**
+
+### Tentatives de reconnexion
+
+Par défaut, la box fait 4 tentatives de reconnexion automatique quand le réseau WiFi est perdu ou indisponible au démarrage. Avec certaines box internet, c'est insuffisant, notamment après une coupure de courant, quand la box internet redémarre plus lentement que l'Atlas.
+
+Le champ **Tentatives de reconnexion** permet de changer ce nombre :
+
+- **vide** : valeur par défaut (4 tentatives) ;
+- **0** : tentatives illimitées ;
+- **un nombre** : ce nombre de tentatives.
+
+Dans tous les cas, si le WiFi n'est pas connecté, le plugin relance la connexion toutes les 5 minutes.
 
 > **Note** : Pour le moment, le plugin prend en compte uniquement les accès avec DHCP.
 

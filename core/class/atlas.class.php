@@ -521,7 +521,11 @@ class atlas extends eqLogic {
       return;
     }
     $ssid = $this->getConfiguration('wifiSsid', '');
-    if ($this->getConfiguration('hotspotEnabled') || $ssid === '' || self::isWificonnected($ssid)) {
+    if ($this->getConfiguration('hotspotEnabled') || $ssid === '') {
+      return;
+    }
+    $this->applyWifiAutoconnectRetries($ssid);
+    if (self::isWificonnected($ssid)) {
       return;
     }
     log::add(__CLASS__, 'debug', __('Non connecté à', __FILE__) . ' ' . $ssid . '. ' . __('Connexion en cours...', __FILE__));
@@ -536,6 +540,49 @@ class atlas extends eqLogic {
       }
     }
     shell_exec($sudo . $exec);
+    // Le profil vient peut-être d'être créé : réappliquer le nombre de tentatives.
+    $this->setCache('wifiAutoconnectRetriesApplied', '');
+    $this->applyWifiAutoconnectRetries($ssid);
+  }
+
+  /**
+   * Nombre de tentatives de reconnexion automatique de NetworkManager pour le profil WiFi.
+   * -1 : valeur par défaut de NetworkManager (4 tentatives), 0 : tentatives illimitées.
+   */
+  public function getWifiAutoconnectRetries() {
+    $retries = trim((string) $this->getConfiguration('wifiAutoconnectRetries', ''));
+    if ($retries === '' || !ctype_digit($retries)) {
+      return -1;
+    }
+    return (int) $retries;
+  }
+
+  private static function wifiProfileNames() {
+    $result = shell_exec(system::getCmdSudo() . 'nmcli -g NAME con show');
+    if (!is_string($result)) {
+      return [];
+    }
+    return array_map('trim', explode("\n", trim($result)));
+  }
+
+  private function applyWifiAutoconnectRetries(string $ssid) {
+    $retries = $this->getWifiAutoconnectRetries();
+    $applied = $ssid . '|' . $retries;
+    if ($this->getCache('wifiAutoconnectRetriesApplied') === $applied) {
+      return;
+    }
+    if (!in_array($ssid, self::wifiProfileNames(), true)) {
+      return;
+    }
+    $output = [];
+    $code = 0;
+    exec(system::getCmdSudo() . 'nmcli con modify ' . escapeshellarg($ssid) . ' connection.autoconnect-retries ' . $retries . ' 2>&1', $output, $code);
+    if ($code !== 0) {
+      log::add(__CLASS__, 'warning', __('Impossible de régler le nombre de tentatives de reconnexion WiFi', __FILE__) . ' : ' . implode(' ', $output));
+      return;
+    }
+    log::add(__CLASS__, 'debug', __('Tentatives de reconnexion WiFi pour', __FILE__) . ' ' . $ssid . ' : ' . ($retries === -1 ? __('défaut (4)', __FILE__) : ($retries === 0 ? __('illimitées', __FILE__) : $retries)));
+    $this->setCache('wifiAutoconnectRetriesApplied', $applied);
   }
 
   /* ----- FIN WIFI ----- */
@@ -722,6 +769,10 @@ class atlas extends eqLogic {
   /* ----- FIN ----- */
 
   public function preSave() {
+    $retries = trim((string) $this->getConfiguration('wifiAutoconnectRetries', ''));
+    if ($retries !== '' && (!ctype_digit($retries) || (int) $retries > 1000)) {
+      throw new Exception(__('Le nombre de tentatives de reconnexion WiFi doit être vide (défaut), 0 (illimité) ou un entier entre 1 et 1000.', __FILE__));
+    }
     if (!$this->getConfiguration('wifiEnabled') || !$this->getConfiguration('hotspotEnabled')) {
       return;
     }
